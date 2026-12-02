@@ -325,7 +325,7 @@ function normalize(p) {
    1. This browser: IndexedDB (room for large images), localStorage as a fallback.
    2. Your claude.ai account (when the page runs in claude.ai): the project JSON is kept in
       private per-user documents, images in the artifact's asset storage. The newest save wins on load. */
-const SV = { db: null, uid: null, assets: null, busy: false, again: false, touched: false, assetMap: new Map(), localOk: true, cloudOk: null, lastAt: 0 };
+const SV = { disk: !!window.pfDesktop, diskOk: null, db: null, uid: null, assets: null, busy: false, again: false, touched: false, assetMap: new Map(), localOk: true, cloudOk: null, lastAt: 0 };
 let saveT = 0;
 function idb() {
   return new Promise((res, rej) => {
@@ -342,11 +342,12 @@ function imageFields(p, fn) { p.characters.forEach(c => { fn(c, 'image'); c.sess
 async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
 function blobToDataUrl(b) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }); }
 async function saveNow() {
-  clearTimeout(saveT);
+  clearTimeout(saveT); saveT = 0;
   if (SV.busy) { SV.again = true; return; }
   SV.busy = true;
   proj.savedAt = Date.now();
   const json = JSON.stringify(proj);
+  if (SV.disk) { try { await window.pfDesktop.save(json); SV.diskOk = true; } catch (e) { SV.diskOk = false; } }
   try { await idbSet('project', json); SV.localOk = true; }
   catch (e) { try { localStorage.setItem(STORE, json); SV.localOk = true; } catch (e2) { SV.localOk = false; } }
   if (SV.db && SV.uid) {
@@ -369,7 +370,11 @@ async function saveNow() {
     } catch (e) { SV.cloudOk = false; console.warn('Cloud save failed', e && e.code); }
   }
   SV.lastAt = proj.savedAt;
-  if (SV.cloudOk) setSaveState(`Saved to your account · ${timeStr(SV.lastAt)}`);
+  if (SV.disk) {
+    if (SV.diskOk) setSaveState(`Saved to Documents/Patch Forge · ${timeStr(SV.lastAt)}`);
+    else { setSaveState('Not saved to disk — use Export › Save project', true); toast('Saving to your Documents folder failed. Use Export › Save project (.json) to keep your work.'); }
+  }
+  else if (SV.cloudOk) setSaveState(`Saved to your account · ${timeStr(SV.lastAt)}`);
   else if (SV.localOk) setSaveState(SV.cloudOk === false ? `Saved in this browser only · ${timeStr(SV.lastAt)}` : `Saved in this browser · ${timeStr(SV.lastAt)}`, SV.cloudOk === false);
   else { setSaveState('Not saved — use Export › Save project', true); toast('Autosave failed. Use Export › Save project (.json) to keep your work.'); }
   SV.busy = false;
@@ -382,6 +387,15 @@ async function adoptLoaded(p, source) {
   setSaveState(`Loaded from ${source} · ${timeStr(SV.lastAt || Date.now())}`);
 }
 async function startSaving() {
+  if (SV.disk) {
+    window.pfDesktop.onFlush(async () => { if (saveT || SV.busy) { clearTimeout(saveT); saveT = 0; while (SV.busy) await new Promise(r => setTimeout(r, 50)); await saveNow(); } });
+    try {
+      const raw = await window.pfDesktop.load();
+      if (raw) { const p = JSON.parse(raw); if (p && (Array.isArray(p.characters) || Array.isArray(p.sessions))) { await adoptLoaded(p, 'Documents/Patch Forge'); return; } }
+    } catch (e) { setSaveState('Could not read your saved project — check Documents/Patch Forge/backups', true); return; }
+    setSaveState('Autosaves to Documents/Patch Forge');
+    return;
+  }
   // 1) this browser
   try {
     const raw = await idbGet('project');
@@ -1113,6 +1127,11 @@ function ensureFonts() {
 }
 const dlP = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 async function saveFile(filename, blob) {
+  if (window.pfDesktop) {
+    try { const r = await window.pfDesktop.saveAs(filename, new Uint8Array(await blob.arrayBuffer())); toast(r.canceled ? 'Save cancelled' : 'Saved to ' + r.path); }
+    catch (e) { toast('Could not save that file: ' + (e && e.message || 'unknown error')); }
+    return true;
+  }
   const dl = await Promise.race([dlP, new Promise(r => setTimeout(() => r(null), 1500))]);
   if (dl) {
     try { await dl.save({ filename, data: blob }); toast('Saved ' + filename); return true; }
@@ -1386,7 +1405,8 @@ function renderExportPane() {
       el('div', { class: 'stack' },
         el('button', { class: 'btn', type: 'button', onclick: async () => { const b = new Blob([JSON.stringify(proj, null, 1)], { type: 'application/json' }); await saveFile(slug(proj.character.name) + '-patch-forge.json', b); } }, 'Save project (.json)'),
         el('span', { class: 'btn file' }, 'Load project (.json)', load),
-        el('p', { class: 'hint' }, 'Your work also autosaves in this browser. Save a project file per character to keep a library.'))),
+        window.pfDesktop ? el('button', { class: 'btn', type: 'button', onclick: () => window.pfDesktop.openFolder() }, 'Open save folder') : null,
+        el('p', { class: 'hint' }, window.pfDesktop ? 'Your project autosaves to Documents/Patch Forge/project.json, with backups every 10 minutes in the backups folder.' : 'Your work also autosaves in this browser. Save a project file per character to keep a library.'))),
     el('div', { class: 'sec' }, el('h2', {}, 'Start over'),
       el('div', { class: 'grid2' },
         resetBtn('Load example', () => { setProj(sampleProject()); renderAll(); changed(); }),

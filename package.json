@@ -1,0 +1,29 @@
+{
+  "name": "patch-forge",
+  "productName": "Patch Forge",
+  "version": "1.0.0",
+  "description": "Balance change sheet maker for game characters",
+  "main": "desktop/main.js",
+  "author": "YurinaMaekawaReal",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "io.github.yurinamaekawareal.patchforge",
+    "productName": "Patch Forge",
+    "files": ["index.html", "assets/**", "ocr/**", "fonts/**", "desktop/**"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Patch-Forge-Setup-${version}.${ext}" },
+    "portable": { "artifactName": "Patch-Forge-Portable-${version}.${ext}" },
+    "mac": { "target": ["dmg"], "category": "public.app-category.graphics-design", "artifactName": "Patch-Forge-${version}-${arch}.${ext}" },
+    "linux": { "target": ["AppImage"], "category": "Graphics", "artifactName": "Patch-Forge-${version}.${ext}" },
+    "publish": [{ "provider": "github", "releaseType": "release" }]
+  }
+}

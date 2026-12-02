@@ -4,7 +4,30 @@ A single-file web app for designing balance-change sheets for game characters, w
 
 ## Use it
 
-Open `index.html` in any modern browser. Everything runs locally; no build step or server needed.
+### Desktop app (recommended)
+
+Download the installer for your computer from the [Releases page](https://github.com/YurinaMaekawaReal/balance-changes-maker/releases/latest):
+
+- **Windows:** `Patch-Forge-Setup-<version>.exe` (installer) or `Patch-Forge-Portable-<version>.exe` (no install). Windows may show "Windows protected your PC" because the app isn't code-signed: click *More info → Run anyway*.
+- **macOS:** `Patch-Forge-<version>-<arch>.dmg` (`arm64` for Apple Silicon, `x64` for Intel). The app isn't notarized, so the first time right-click the app → *Open* → *Open*.
+- **Linux:** `Patch-Forge-<version>.AppImage` (make it executable, then run it).
+
+Your project autosaves to **Documents/Patch Forge/project.json** about a second after each change and when you close the window, with a timestamped backup every 10 minutes in **Documents/Patch Forge/backups** (the newest 50 are kept). *File → Open Save Folder* opens it. Exports use a normal save dialog. Everything works offline: fonts and the screenshot reader are bundled.
+
+To move work over from the browser version: there, use *Export → Save project (.json)*; in the desktop app, use *Export → Load project (.json)*.
+
+### Run from source
+
+```bash
+npm install
+npm start
+```
+
+`npm run dist` builds installers for your own platform into `dist/`. Pushing a tag like `v1.0.1` builds all three platforms on GitHub Actions and attaches them to a release.
+
+### In a browser
+
+Open `index.html` in any modern browser. Work autosaves in that browser only, so keep a project file backup.
 
 ## Features
 
